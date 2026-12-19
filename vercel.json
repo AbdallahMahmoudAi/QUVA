@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "framework": null,
+  "installCommand": "rm -rf server/node_modules && npm install --include=dev && npm --prefix client install --include=dev",
+  "buildCommand": "cd client && npm run build",
+  "outputDirectory": "client/dist",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/moment-timezone/data/packed/latest.json"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
+
