@@ -1,9 +1,65 @@
-import { SalesInvoice, SalesInvoiceItem, sequelize, InventoryTransaction, Account, Product, ReferenceType, SalesReturn, SalesReturnItem } from "../models/index.js";
+import { SalesInvoice, SalesInvoiceItem, sequelize, InventoryTransaction, Account, Product, ReferenceType, SalesReturn, SalesReturnItem, BillOfMaterial } from "../models/index.js";
 import _sequelizePkg from 'sequelize';
 const { Op } = _sequelizePkg;
 import InventoryTransactionService from './inventoryTransaction.service.js';
 import crmExportService from './crmExport.service.js';
 
+
+async function expandItemsWithBOM(createdItems, invoiceWarehouseId, transaction) {
+    const productIds = [...new Set(createdItems.map(i => Number(i.product_id)).filter(Boolean))];
+    if (productIds.length === 0) return [];
+
+    const bomRows = await BillOfMaterial.findAll({
+        where: { product_id: { [Op.in]: productIds } },
+        transaction
+    });
+
+    const bomByProduct = new Map();
+    for (const row of bomRows) {
+        const pid = Number(row.product_id);
+        if (!bomByProduct.has(pid)) bomByProduct.set(pid, []);
+        bomByProduct.get(pid).push(row);
+    }
+
+    const deductions = [];
+    for (const item of createdItems) {
+        const totalQty = Number(item.quantity) + Number(item.bonus || 0);
+        if (totalQty <= 0) continue;
+
+        const pid = Number(item.product_id);
+        const warehouseId = item.warehouse_id || invoiceWarehouseId;
+        const recipe = bomByProduct.get(pid);
+
+        if (recipe && recipe.length > 0) {
+            for (const bom of recipe) {
+                const matQty = Number(bom.quantity_per_unit) * totalQty;
+                if (matQty <= 0) continue;
+                deductions.push({
+                    deductionKey: `${item.id}:bom:${bom.material_id}`,
+                    source_item_id: item.id,
+                    product_id: Number(bom.material_id),
+                    warehouse_id: warehouseId,
+                    quantity: matQty,
+                    fallback_cost: 0,
+                    is_bom_component: true,
+                    parent_product_id: pid
+                });
+            }
+        } else {
+            deductions.push({
+                deductionKey: `${item.id}:direct:${pid}`,
+                source_item_id: item.id,
+                product_id: pid,
+                warehouse_id: warehouseId,
+                quantity: totalQty,
+                fallback_cost: Number(item.price) || 0,
+                is_bom_component: false,
+                parent_product_id: pid
+            });
+        }
+    }
+    return deductions;
+}
 
 async function computeCogsBreakdown({ items, fifoBatchesMap, itemsForCost, productMap, inventoryAccounts, FIFOCostService, transaction }) {
     const costsByType = {};
@@ -235,13 +291,16 @@ export default {
                     }));
                     createdItems = await SalesInvoiceItem.bulkCreate(itemsWithInvoiceId, { transaction });
 
+                    // Expand sold items into recipe (BOM) ingredients when a recipe exists; otherwise deduct product directly
+                    const deductions = await expandItemsWithBOM(createdItems, invoice.warehouse_id, transaction);
+
                     // Calculate FIFO costs FIRST to determine which batches to use
                     const FIFOCostService = (await import('./fifoCost.service.js')).default;
-                    const itemsForCost = createdItems.map(item => ({
-                        product_id: item.product_id,
-                        warehouse_id: item.warehouse_id || invoice.warehouse_id,
-                        quantity: Number(item.quantity) + Number(item.bonus || 0),
-                        itemId: item.id // Track which item this is for
+                    const itemsForCost = deductions.map(d => ({
+                        product_id: d.product_id,
+                        warehouse_id: d.warehouse_id,
+                        quantity: d.quantity,
+                        itemId: d.deductionKey
                     }));
 
                     try {
@@ -250,17 +309,10 @@ export default {
                             transaction
                         );
 
-                        // Store FIFO batches for each item
+                        // Store FIFO batches keyed by deductionKey (and also by source_item_id for legacy consumers)
                         for (const itemCost of itemCosts) {
-                            // Find corresponding created item by itemId (unique) to handle duplicate products
                             if (itemCost.itemId) {
                                 fifoBatchesMap.set(itemCost.itemId, itemCost.batches);
-                            } else {
-                                // Fallback: match by product_id (legacy)
-                                const createdItem = createdItems.find(ci => ci.product_id === itemCost.product_id);
-                                if (createdItem) {
-                                    fifoBatchesMap.set(createdItem.id, itemCost.batches);
-                                }
                             }
                         }
                     } catch (error) {
@@ -268,49 +320,48 @@ export default {
                         // If FIFO fails, we'll fall back to creating transactions without batch info
                     }
 
-                    // Create Inventory Transactions (OUT) using FIFO batches
-                    for (const item of createdItems) {
-                        const totalQty = Number(item.quantity) + Number(item.bonus || 0);
+                    // Create Inventory Transactions (OUT) using FIFO batches for each deduction (BOM ingredients or direct product)
+                    for (const d of deductions) {
+                        if (d.quantity <= 0) continue;
+                        const fifoBatches = fifoBatchesMap.get(d.deductionKey);
+                        const note = d.is_bom_component
+                            ? `Sales Invoice #${invoice.invoice_number || invoice.id} (Recipe for product #${d.parent_product_id})`
+                            : `Sales Invoice #${invoice.invoice_number || invoice.id}`;
 
-                        if (totalQty > 0) {
-                            const fifoBatches = fifoBatchesMap.get(item.id);
-
-                            if (fifoBatches && fifoBatches.length > 0) {
-                                // Use FIFO batches - create separate transaction for each batch
-                                for (const fifoBatch of fifoBatches) {
-                                    await InventoryTransactionService.create({
-                                        product_id: item.product_id,
-                                        warehouse_id: item.warehouse_id || invoice.warehouse_id,
-                                        transaction_type: 'out',
-                                        transaction_date: invoice.invoice_date || new Date(),
-                                        note: `Sales Invoice #${invoice.invoice_number || invoice.id}`,
-                                        source_type: 'sales_invoice',
-                                        source_id: item.id,
-                                        batches: [{
-                                            batch_id: fifoBatch.batchId,
-                                            quantity: fifoBatch.quantity,
-                                            cost_per_unit: fifoBatch.costPerUnit
-                                        }]
-                                    }, { transaction });
-                                }
-                            } else {
-                                // Fallback: create transaction without batch (for unbatched items)
-                                console.warn(`No FIFO batches found for item ${item.id}, creating unbatched transaction`);
+                        if (fifoBatches && fifoBatches.length > 0) {
+                            for (const fifoBatch of fifoBatches) {
                                 await InventoryTransactionService.create({
-                                    product_id: item.product_id,
-                                    warehouse_id: item.warehouse_id || invoice.warehouse_id,
+                                    product_id: d.product_id,
+                                    warehouse_id: d.warehouse_id,
                                     transaction_type: 'out',
                                     transaction_date: invoice.invoice_date || new Date(),
-                                    note: `Sales Invoice #${invoice.invoice_number || invoice.id}`,
+                                    note,
                                     source_type: 'sales_invoice',
-                                    source_id: item.id,
+                                    source_id: d.source_item_id,
                                     batches: [{
-                                        batch_id: null,
-                                        quantity: totalQty,
-                                        cost_per_unit: item.price
+                                        batch_id: fifoBatch.batchId,
+                                        quantity: fifoBatch.quantity,
+                                        cost_per_unit: fifoBatch.costPerUnit
                                     }]
                                 }, { transaction });
                             }
+                        } else {
+                            // Fallback: create transaction without batch (for unbatched items)
+                            console.warn(`No FIFO batches found for deduction ${d.deductionKey}, creating unbatched transaction`);
+                            await InventoryTransactionService.create({
+                                product_id: d.product_id,
+                                warehouse_id: d.warehouse_id,
+                                transaction_type: 'out',
+                                transaction_date: invoice.invoice_date || new Date(),
+                                note,
+                                source_type: 'sales_invoice',
+                                source_id: d.source_item_id,
+                                batches: [{
+                                    batch_id: null,
+                                    quantity: d.quantity,
+                                    cost_per_unit: d.fallback_cost
+                                }]
+                            }, { transaction });
                         }
                     }
                 }

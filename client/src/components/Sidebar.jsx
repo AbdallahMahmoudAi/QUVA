@@ -24,6 +24,7 @@ export const drawerWidth = 240;
 
 const navItems = [
   { label: "الرئيسية", path: "/" },
+  { label: "شاشة الكاشير (POS)", path: "/pos" },
   { label: "لوحة التحكم", path: "/dashboard" },
   { label: "الوحدات", path: "/units" },
   { label: "الدول", path: "/countries" },
