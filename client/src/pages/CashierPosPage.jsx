@@ -63,13 +63,61 @@ function getProductPrice(product) {
   );
 }
 
-function pickDefaultAccount(accounts, keywords) {
-  const lowered = keywords.map((k) => k.toLowerCase());
-  const match = accounts.find((acc) => {
-    const name = String(acc.name || acc.account_name || "").toLowerCase();
-    return lowered.some((kw) => name.includes(kw));
+function getCashAndBankAccounts(accounts) {
+  if (!Array.isArray(accounts) || accounts.length === 0) return [];
+
+  const norm = (s) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .trim();
+
+  // Find the parent "صناديق وبنوك" account
+  const parent = accounts.find((acc) => {
+    const n = norm(acc.name || acc.account_name);
+    return (
+      (n.includes("صناديق") && n.includes("بنوك")) ||
+      (n.includes("خزين") && n.includes("بنوك")) ||
+      (n.includes("cash") && n.includes("bank"))
+    );
   });
-  return match ? match.id : accounts[0]?.id || "";
+
+  if (!parent) return accounts;
+
+  // Build parent -> children map
+  const childrenMap = new Map();
+  for (const acc of accounts) {
+    const pid = acc.parent_account_id;
+    if (pid == null) continue;
+    if (!childrenMap.has(pid)) childrenMap.set(pid, []);
+    childrenMap.get(pid).push(acc);
+  }
+
+  // BFS to collect all descendants
+  const descendants = [];
+  const queue = [...(childrenMap.get(parent.id) || [])];
+  const visited = new Set([parent.id]);
+
+  while (queue.length > 0) {
+    const curr = queue.shift();
+    if (visited.has(curr.id)) continue;
+    visited.add(curr.id);
+    const kids = childrenMap.get(curr.id) || [];
+    if (kids.length === 0) {
+      descendants.push(curr);
+    } else {
+      queue.push(...kids);
+    }
+  }
+
+  return descendants.length > 0 ? descendants : accounts;
+}
+
+function isCashAccount(account) {
+  const n = String(account?.name || account?.account_name || "").toLowerCase();
+  return ["صندوق", "خزين", "نقد", "كاش", "cash", "safe"].some((kw) => n.includes(kw));
 }
 
 export default function CashierPosPage() {
@@ -90,8 +138,6 @@ export default function CashierPosPage() {
   // POS defaults
   const [warehouseId, setWarehouseId] = useState("");
   const [customerId, setCustomerId] = useState("");
-  const [cashAccountId, setCashAccountId] = useState("");
-  const [visaAccountId, setVisaAccountId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Feedback & receipt
@@ -120,7 +166,7 @@ export default function CashierPosPage() {
         setProducts(prodList);
         setWarehouses(whList);
         setCustomers(custList);
-        setAccounts(accList);
+        setAccounts(getCashAndBankAccounts(accList));
 
         setWarehouseId(whList[0]?.id || "");
         const walkIn = custList.find((c) => {
@@ -128,8 +174,6 @@ export default function CashierPosPage() {
           return n.includes("نقد") || n.includes("كاشير") || n.includes("walk") || n.includes("cash");
         });
         setCustomerId(walkIn?.id || custList[0]?.id || "");
-        setCashAccountId(pickDefaultAccount(accList, ["صندوق", "خزين", "نقد", "كاش", "cash", "safe"]));
-        setVisaAccountId(pickDefaultAccount(accList, ["بنك", "فيزا", "انستا", "bank", "visa", "instapay"]));
       } catch (err) {
         console.error("POS load error:", err);
         if (active) {
@@ -217,7 +261,7 @@ export default function CashierPosPage() {
     setNote("");
   }
 
-  async function handleCheckout(method) {
+  async function handleCheckout(paymentAccount) {
     if (cart.length === 0) {
       setSnackbar({ open: true, message: "السلة فارغة، اختر مشروب أو منتج أولاً", severity: "warning" });
       return;
@@ -232,12 +276,14 @@ export default function CashierPosPage() {
       return;
     }
 
-    const paymentAccountId = method === "cash" ? cashAccountId : visaAccountId;
+    const paymentAccountId = paymentAccount?.id;
+    const accountLabel = paymentAccount?.name || paymentAccount?.account_name || "حساب";
+    const paymentMethod = isCashAccount(paymentAccount) ? "cash" : "bank_transfer";
+
     if (!paymentAccountId) {
-      setSettingsOpen(true);
       setSnackbar({
         open: true,
-        message: `يرجى تحديد حساب ${method === "cash" ? "الكاش" : "الفيزا"} من الإعدادات`,
+        message: "لا توجد حسابات متاحة تحت (صناديق وبنوك)",
         severity: "warning",
       });
       return;
@@ -273,7 +319,7 @@ export default function CashierPosPage() {
         tax_amount: 0,
         shipping_amount: 0,
         total_amount: totalAmount,
-        note: note || `POS - ${method === "cash" ? "كاش" : "فيزا"}`,
+        note: note || `POS - ${accountLabel}`,
         items: itemsPayload,
       };
 
@@ -287,8 +333,8 @@ export default function CashierPosPage() {
             account_id: paymentAccountId,
             payment_date: today,
             amount: totalAmount,
-            payment_method: method === "cash" ? "cash" : "bank_transfer",
-            note: `دفع فوري (${method === "cash" ? "كاش" : "فيزا"}) - شاشة الكاشير`,
+            payment_method: paymentMethod,
+            note: `دفع فوري (${accountLabel}) - شاشة الكاشير`,
           });
         } catch (payErr) {
           console.warn("Invoice created, payment record warning:", payErr);
@@ -298,7 +344,7 @@ export default function CashierPosPage() {
       setLastReceipt({
         invoiceNumber: createdInvoice?.invoice_number || createdInvoice?.id || "-",
         date: new Date().toLocaleString("ar-EG"),
-        method: method === "cash" ? "كاش" : "فيزا / تحويل",
+        method: accountLabel,
         items: cart.map((r) => ({
           name: r.product.name,
           qty: r.quantity,
@@ -625,32 +671,44 @@ export default function CashierPosPage() {
               </Typography>
             </Box>
 
-            <Stack direction="row" spacing={1.5}>
-              <Button
-                fullWidth
-                variant="contained"
-                size="large"
-                color="success"
-                disabled={submitting || cart.length === 0}
-                startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : <CashIcon />}
-                onClick={() => handleCheckout("cash")}
-                sx={{ py: 1.5, fontWeight: 800, fontSize: "1rem", borderRadius: 2.5 }}
-              >
-                دفع كاش
-              </Button>
-              <Button
-                fullWidth
-                variant="contained"
-                size="large"
-                color="primary"
-                disabled={submitting || cart.length === 0}
-                startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : <CreditCardIcon />}
-                onClick={() => handleCheckout("visa")}
-                sx={{ py: 1.5, fontWeight: 800, fontSize: "1rem", borderRadius: 2.5 }}
-              >
-                دفع فيزا
-              </Button>
-            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+              اختر طريقة الدفع (صناديق وبنوك):
+            </Typography>
+            <Grid container spacing={1}>
+              {accounts.map((acc) => {
+                const cash = isCashAccount(acc);
+                const label = acc.name || acc.account_name;
+                return (
+                  <Grid item xs={accounts.length === 1 ? 12 : 6} key={acc.id}>
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      size="large"
+                      color={cash ? "success" : "primary"}
+                      disabled={submitting || cart.length === 0}
+                      startIcon={
+                        submitting ? (
+                          <CircularProgress size={16} color="inherit" />
+                        ) : cash ? (
+                          <CashIcon />
+                        ) : (
+                          <CreditCardIcon />
+                        )
+                      }
+                      onClick={() => handleCheckout(acc)}
+                      sx={{ py: 1.4, fontWeight: 800, fontSize: "0.9rem", borderRadius: 2.5 }}
+                    >
+                      {label}
+                    </Button>
+                  </Grid>
+                );
+              })}
+              {accounts.length === 0 && (
+                <Grid item xs={12}>
+                  <Alert severity="warning">لا توجد حسابات فرعية تحت حساب (صناديق وبنوك)</Alert>
+                </Grid>
+              )}
+            </Grid>
 
             {lastReceipt && (
               <Button
@@ -700,35 +758,9 @@ export default function CashierPosPage() {
             </Select>
           </FormControl>
 
-          <FormControl fullWidth size="small">
-            <InputLabel>حساب الكاش</InputLabel>
-            <Select
-              value={cashAccountId}
-              label="حساب الكاش"
-              onChange={(e) => setCashAccountId(e.target.value)}
-            >
-              {accounts.map((a) => (
-                <MenuItem key={a.id} value={a.id}>
-                  {a.name || a.account_name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-
-          <FormControl fullWidth size="small">
-            <InputLabel>حساب الفيزا / البنك</InputLabel>
-            <Select
-              value={visaAccountId}
-              label="حساب الفيزا / البنك"
-              onChange={(e) => setVisaAccountId(e.target.value)}
-            >
-              {accounts.map((a) => (
-                <MenuItem key={a.id} value={a.id}>
-                  {a.name || a.account_name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          <Typography variant="caption" color="text.secondary">
+            طرق الدفع تُجلب تلقائيًا من الحسابات الفرعية تحت حساب (صناديق وبنوك).
+          </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setSettingsOpen(false)} variant="contained">
