@@ -74,17 +74,18 @@ function getCashAndBankAccounts(accounts) {
       .replace(/ى/g, "ي")
       .trim();
 
-  // Find the parent "صناديق وبنوك" account
-  const parent = accounts.find((acc) => {
-    const n = norm(acc.name || acc.account_name);
-    return (
-      (n.includes("صناديق") && n.includes("بنوك")) ||
-      (n.includes("خزين") && n.includes("بنوك")) ||
-      (n.includes("cash") && n.includes("bank"))
-    );
-  });
+  // Find the parent "صندوق وبنوك" account (root ID 40 in reports.service.js)
+  const parent =
+    accounts.find((acc) => Number(acc.id) === 40) ||
+    accounts.find((acc) => {
+      const n = norm(acc.name || acc.account_name);
+      return (
+        ((n.includes("صندوق") || n.includes("صناديق") || n.includes("خزين")) && n.includes("بنوك")) ||
+        (n.includes("cash") && n.includes("bank"))
+      );
+    });
 
-  if (!parent) return accounts;
+  if (!parent) return [];
 
   // Build parent -> children map
   const childrenMap = new Map();
@@ -112,7 +113,7 @@ function getCashAndBankAccounts(accounts) {
     }
   }
 
-  return descendants.length > 0 ? descendants : accounts;
+  return descendants;
 }
 
 function isCashAccount(account) {
