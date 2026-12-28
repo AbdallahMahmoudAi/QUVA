@@ -128,7 +128,13 @@ const WarehouseReportPage = () => {
 
         // Generate Data Matrix first to find max value for heatmap
         const matrix = products.map(prod => {
-            const row = { product: prod, total: 0 };
+            const sampleItem = detailedList.find(i => i.product === prod);
+            const row = {
+                product: prod,
+                storage_unit: sampleItem?.storage_unit || sampleItem?.unit || '',
+                purchase_unit: sampleItem?.purchase_unit || sampleItem?.unit || '',
+                total: 0
+            };
             warehouses.forEach(w => {
                 const item = detailedList.find(i => i.product === prod && (i.warehouse || 'Unknown') === w);
                 let val = 0;
@@ -170,6 +176,18 @@ const WarehouseReportPage = () => {
                 muiTableBodyCellProps: {
                     sx: { fontWeight: 'bold', bgcolor: '#f5f5f5' }
                 }
+            },
+            {
+                accessorKey: 'storage_unit',
+                header: 'وحدة التخزين',
+                size: 110,
+                Cell: ({ cell }) => cell.getValue() || '-'
+            },
+            {
+                accessorKey: 'purchase_unit',
+                header: 'وحدة الشراء / البيع',
+                size: 130,
+                Cell: ({ cell }) => cell.getValue() || '-'
             },
             ...warehouses.map(w => ({
                 accessorKey: w,
@@ -513,7 +531,7 @@ const WarehouseReportPage = () => {
                                                 <Typography variant="subtitle2" fontWeight="bold">{item.product}</Typography>
                                                 <Typography variant="caption" color="textSecondary">{item.warehouse}</Typography>
                                             </Box>
-                                            <Chip label={`${item.quantity} وحدة`} color="error" size="small" />
+                                            <Chip label={`${item.quantity} ${item.storage_unit || item.unit || 'وحدة'}`} color="error" size="small" />
                                         </Box>
                                     </Grid>
                                 ))}
