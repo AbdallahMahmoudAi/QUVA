@@ -81,7 +81,19 @@ const WarehouseReportPage = () => {
         {
             accessorKey: 'quantity',
             header: 'الكمية',
-            Cell: ({ cell }) => <Box fontWeight="bold">{cell.getValue()}</Box>
+            Cell: ({ row, cell }) => {
+                const unitName = row.original.storage_unit || row.original.unit || '';
+                return (
+                    <Box fontWeight="bold">
+                        {cell.getValue()}{unitName ? ` ${unitName}` : ''}
+                    </Box>
+                );
+            }
+        },
+        {
+            accessorKey: 'purchase_unit',
+            header: 'وحدة الشراء / البيع',
+            Cell: ({ row }) => row.original.purchase_unit || row.original.unit || '-'
         },
         {
             accessorKey: 'cost_price',

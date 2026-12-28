@@ -91,7 +91,23 @@ export default function CurrentInventoryPage() {
       accessorFn: (row) => row.warehouse?.name || row.warehouse_id,
       header: "المخزن",
     },
-    { accessorKey: "quantity", header: "الكمية" },
+    {
+      accessorKey: "quantity",
+      header: "الكمية",
+      Cell: ({ row }) => {
+        const unitName =
+          row.original.product?.storage_unit?.name ||
+          row.original.product?.unit?.name ||
+          "";
+        return `${row.original.quantity}${unitName ? ` ${unitName}` : ""}`;
+      },
+    },
+    {
+      id: "purchase_unit",
+      header: "وحدة الشراء / البيع",
+      accessorFn: (row) =>
+        row.product?.purchase_unit?.name || row.product?.unit?.name || "-",
+    },
     { accessorKey: "last_updated", header: "آخر تحديث" },
   ];
 
