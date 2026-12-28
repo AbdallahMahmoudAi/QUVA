@@ -1643,7 +1643,12 @@ const getWarehouseReport = async (date = null) => {
                 {
                     model: Product,
                     as: 'product',
-                    attributes: ['name', 'cost_price', 'price']
+                    attributes: ['name', 'cost_price', 'price', 'unit_id', 'storage_unit_id', 'purchase_unit_id'],
+                    include: [
+                        { model: Unit, as: 'unit', attributes: ['id', 'name'] },
+                        { model: Unit, as: 'storage_unit', attributes: ['id', 'name'] },
+                        { model: Unit, as: 'purchase_unit', attributes: ['id', 'name'] }
+                    ]
                 },
                 {
                     model: Warehouse,
@@ -1689,7 +1694,10 @@ const getWarehouseReport = async (date = null) => {
             lowStockItems.push({
                 product: item.product?.name,
                 warehouse: warehouseName,
-                quantity: qty
+                quantity: qty,
+                unit: item.product?.unit?.name || null,
+                storage_unit: item.product?.storage_unit?.name || item.product?.unit?.name || null,
+                purchase_unit: item.product?.purchase_unit?.name || item.product?.unit?.name || null
             });
         }
     });
@@ -1706,6 +1714,9 @@ const getWarehouseReport = async (date = null) => {
         product: item.product?.name,
         warehouse: item.warehouse?.name,
         quantity: item.quantity.toFixed(2),
+        unit: item.product?.unit?.name || null,
+        storage_unit: item.product?.storage_unit?.name || item.product?.unit?.name || null,
+        purchase_unit: item.product?.purchase_unit?.name || item.product?.unit?.name || null,
         cost_price: item.product?.cost_price, // Display current cost reference
         total_value: item.value.toFixed(2)
     }));

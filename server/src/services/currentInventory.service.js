@@ -1,10 +1,19 @@
-import { CurrentInventory, Product, Warehouse } from "../models/index.js";
+import { CurrentInventory, Product, Warehouse, Unit } from "../models/index.js";
 
 const CurrentInventoryService = {
   getAll: async () => {
     return await CurrentInventory.findAll({
       include: [
-        { model: Product, as: "product", attributes: ["id", "name"] },
+        {
+          model: Product,
+          as: "product",
+          attributes: ["id", "name", "unit_id", "storage_unit_id", "purchase_unit_id"],
+          include: [
+            { model: Unit, as: "unit", attributes: ["id", "name"] },
+            { model: Unit, as: "storage_unit", attributes: ["id", "name"] },
+            { model: Unit, as: "purchase_unit", attributes: ["id", "name"] },
+          ],
+        },
         { model: Warehouse, as: "warehouse", attributes: ["id", "name"] },
       ],
     });
