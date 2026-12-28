@@ -95,6 +95,10 @@ export default function PurchaseInvoiceDialog({
     product_id: "",
     warehouse_id: "",
     quantity: "",
+    conversion_factor: "1",
+    storage_quantity: "",
+    purchase_unit_id: "",
+    storage_unit_id: "",
     unit_price: "",
     discount: "",
     batch_number: "",
@@ -188,6 +192,8 @@ export default function PurchaseInvoiceDialog({
     setItemForm((f) => ({
       ...f,
       product_id: productId,
+      purchase_unit_id: prod?.purchase_unit_id || prod?.unit_id || "",
+      storage_unit_id: prod?.storage_unit_id || prod?.unit_id || "",
       unit_price: prod ? prod.cost_price || "" : "",
     }));
   };
@@ -210,10 +216,14 @@ export default function PurchaseInvoiceDialog({
       return;
     }
     setError("");
+    const factor = Number(itemForm.conversion_factor) > 0 ? Number(itemForm.conversion_factor) : 1;
+    const storageQty = Number(itemForm.quantity) * factor;
     const newItem = {
       ...itemForm,
       tempId: Date.now() + Math.random(),
       quantity: Number(itemForm.quantity),
+      conversion_factor: factor,
+      storage_quantity: storageQty,
       unit_price: Number(itemForm.unit_price),
       discount: itemForm.discount === "" ? 0 : Number(itemForm.discount),
       expiry_date: itemForm.expiry_date === "" ? null : itemForm.expiry_date,
@@ -223,6 +233,10 @@ export default function PurchaseInvoiceDialog({
       product_id: "",
       warehouse_id: "",
       quantity: newItem.quantity, // Retain quantity
+      conversion_factor: "1",
+      storage_quantity: "",
+      purchase_unit_id: "",
+      storage_unit_id: "",
       unit_price: "",
       discount: newItem.discount, // Retain discount
       batch_number: "",
@@ -392,6 +406,8 @@ export default function PurchaseInvoiceDialog({
     { accessorKey: "batch_number", header: "رقم التشغيلة" },
     { accessorKey: "expiry_date", header: "تاريخ الانتهاء" },
     { accessorKey: "quantity", header: "الكمية" },
+    { accessorKey: "conversion_factor", header: "حجم / وزن العبوة" },
+    { accessorKey: "storage_quantity", header: "الكمية بوحدة التخزين" },
     { accessorKey: "unit_price", header: "سعر الوحدة" },
     { accessorKey: "discount", header: "الخصم" },
     {
@@ -651,8 +667,50 @@ export default function PurchaseInvoiceDialog({
                         fullWidth
                         label="الكمية"
                         value={itemForm.quantity}
-                        onChange={(e) =>
-                          setItemForm((f) => ({ ...f, quantity: e.target.value }))
+                        onChange={(e) => {
+                          const qty = e.target.value;
+                          const factor = Number(itemForm.conversion_factor) > 0 ? Number(itemForm.conversion_factor) : 1;
+                          setItemForm((f) => ({
+                            ...f,
+                            quantity: qty,
+                            storage_quantity: qty !== "" ? String(Number(qty) * factor) : "",
+                          }));
+                        }}
+                        size="small"
+                      />
+                    </Grid>
+
+                    <Grid item xs={6} sm={3} md={1.5}>
+                      <TextField
+                        type="number"
+                        fullWidth
+                        label="حجم / وزن العبوة"
+                        inputProps={{ min: 0.0001, step: "any" }}
+                        value={itemForm.conversion_factor}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const factor = Number(val) > 0 ? Number(val) : 1;
+                          setItemForm((f) => ({
+                            ...f,
+                            conversion_factor: val,
+                            storage_quantity: f.quantity !== "" ? String(Number(f.quantity) * factor) : "",
+                          }));
+                        }}
+                        size="small"
+                      />
+                    </Grid>
+
+                    <Grid item xs={6} sm={3} md={1.5}>
+                      <TextField
+                        type="number"
+                        fullWidth
+                        label="كمية التخزين"
+                        value={itemForm.storage_quantity}
+                        InputProps={{ readOnly: true }}
+                        helperText={
+                          Number(itemForm.unit_price) > 0 && Number(itemForm.conversion_factor) > 0
+                            ? `تكلفة الوحدة: ${(Number(itemForm.unit_price) / Number(itemForm.conversion_factor)).toFixed(4)}`
+                            : ""
                         }
                         size="small"
                       />
