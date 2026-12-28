@@ -1582,7 +1582,12 @@ const getWarehouseReport = async (date = null) => {
                 {
                     model: Product,
                     as: 'product',
-                    attributes: ['id', 'name', 'cost_price', 'price']
+                    attributes: ['id', 'name', 'cost_price', 'price', 'unit_id', 'storage_unit_id', 'purchase_unit_id'],
+                    include: [
+                        { model: Unit, as: 'unit', attributes: ['id', 'name'] },
+                        { model: Unit, as: 'storage_unit', attributes: ['id', 'name'] },
+                        { model: Unit, as: 'purchase_unit', attributes: ['id', 'name'] }
+                    ]
                 },
                 {
                     model: Warehouse,
