@@ -9,6 +9,7 @@ import {
     Expense,
     ExternalJobOrder,
     Product,
+    Unit,
     CurrentInventory,
     InventoryTransaction,
     InventoryTransactionBatches,
