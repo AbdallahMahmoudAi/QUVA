@@ -45,6 +45,10 @@ const PurchaseInvoiceItemsTable = ({ invoiceId }) => {
     expiry_date: "",
     quantity: "",
     bonus_quantity: "",
+    conversion_factor: "1",
+    storage_quantity: "",
+    purchase_unit_id: "",
+    storage_unit_id: "",
     unit_price: "",
     discount: "",
   });
@@ -72,6 +76,10 @@ const PurchaseInvoiceItemsTable = ({ invoiceId }) => {
           expiry_date: item.expiry_date || "",
           quantity: item.quantity,
           bonus_quantity: item.bonus_quantity || "",
+          conversion_factor: item.conversion_factor || "1",
+          storage_quantity: item.storage_quantity || "",
+          purchase_unit_id: item.purchase_unit_id || "",
+          storage_unit_id: item.storage_unit_id || "",
           unit_price: item.unit_price,
           discount: item.discount,
         }
@@ -82,6 +90,10 @@ const PurchaseInvoiceItemsTable = ({ invoiceId }) => {
           expiry_date: "",
           quantity: "",
           bonus_quantity: "",
+          conversion_factor: "1",
+          storage_quantity: "",
+          purchase_unit_id: "",
+          storage_unit_id: "",
           unit_price: "",
           discount: "",
         }
@@ -95,17 +107,23 @@ const PurchaseInvoiceItemsTable = ({ invoiceId }) => {
   };
 
   const handleSave = () => {
+    const factor = Number(formData.conversion_factor) > 0 ? Number(formData.conversion_factor) : 1;
+    const storageQty = Number(formData.quantity || 0) * factor;
+    const payload = {
+      ...formData,
+      conversion_factor: factor,
+      storage_quantity: storageQty,
+      purchase_invoice_id: invoiceId,
+    };
     if (editItem) {
       dispatch(
         updateItem({
           id: editItem.id,
-          data: { ...formData, purchase_invoice_id: invoiceId },
+          data: payload,
         })
       );
     } else {
-      dispatch(
-        createItem({ ...formData, purchase_invoice_id: invoiceId })
-      );
+      dispatch(createItem(payload));
     }
     handleCloseDialog();
   };
@@ -126,6 +144,8 @@ const PurchaseInvoiceItemsTable = ({ invoiceId }) => {
     { accessorKey: "batch_number", header: "Batch Number" },
     { accessorKey: "expiry_date", header: "Expiry Date" },
     { accessorKey: "quantity", header: "Quantity" },
+    { accessorKey: "conversion_factor", header: "الحجم / معامل التحويل" },
+    { accessorKey: "storage_quantity", header: "الكمية بوحدة التخزين" },
     { accessorKey: "bonus_quantity", header: "Bonus Quantity" },
     { accessorKey: "unit_price", header: "Unit Price" },
     { accessorKey: "discount", header: "Discount" },
@@ -195,6 +215,8 @@ const PurchaseInvoiceItemsTable = ({ invoiceId }) => {
               setFormData({
                 ...formData,
                 product_id: selectedId,
+                purchase_unit_id: selectedProduct?.purchase_unit_id || selectedProduct?.unit_id || "",
+                storage_unit_id: selectedProduct?.storage_unit_id || selectedProduct?.unit_id || "",
                 // اجلب cost_price من المنتج كقيمة مبدئية للسعر
                 unit_price: selectedProduct ? selectedProduct.cost_price : "",
               });
@@ -238,8 +260,40 @@ const PurchaseInvoiceItemsTable = ({ invoiceId }) => {
             label="Quantity"
             type="number"
             value={formData.quantity}
-            onChange={(e) =>
-              setFormData({ ...formData, quantity: e.target.value })
+            onChange={(e) => {
+              const qty = e.target.value;
+              const factor = Number(formData.conversion_factor) > 0 ? Number(formData.conversion_factor) : 1;
+              setFormData({
+                ...formData,
+                quantity: qty,
+                storage_quantity: qty !== "" ? String(Number(qty) * factor) : "",
+              });
+            }}
+          />
+          <TextField
+            label="الحجم / معامل التحويل (عدد وحدات التخزين في وحدة الشراء)"
+            type="number"
+            inputProps={{ min: 0.0001, step: "any" }}
+            value={formData.conversion_factor}
+            onChange={(e) => {
+              const val = e.target.value;
+              const factor = Number(val) > 0 ? Number(val) : 1;
+              setFormData({
+                ...formData,
+                conversion_factor: val,
+                storage_quantity: formData.quantity !== "" ? String(Number(formData.quantity) * factor) : "",
+              });
+            }}
+          />
+          <TextField
+            label="الكمية بوحدة التخزين (تلقائي)"
+            type="number"
+            value={formData.storage_quantity}
+            InputProps={{ readOnly: true }}
+            helperText={
+              Number(formData.unit_price) > 0 && Number(formData.conversion_factor) > 0
+                ? `تكلفة وحدة التخزين الواحدة: ${(Number(formData.unit_price) / Number(formData.conversion_factor)).toFixed(4)}`
+                : ""
             }
           />
           <TextField

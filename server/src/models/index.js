@@ -281,6 +281,10 @@ Cheque.belongsTo(ServicePayment, { foreignKey: "service_payment_id", as: "servic
 // Product - Unit relationship
 Unit.hasMany(Product, { foreignKey: 'unit_id', as: 'products' });
 Product.belongsTo(Unit, { foreignKey: 'unit_id', as: 'unit' });
+Unit.hasMany(Product, { foreignKey: 'storage_unit_id', as: 'storage_products' });
+Product.belongsTo(Unit, { foreignKey: 'storage_unit_id', as: 'storage_unit' });
+Unit.hasMany(Product, { foreignKey: 'purchase_unit_id', as: 'purchase_products' });
+Product.belongsTo(Unit, { foreignKey: 'purchase_unit_id', as: 'purchase_unit' });
 
 // Product - ProductType relationship
 ProductType.hasMany(Product, { foreignKey: 'type_id', as: 'products' });

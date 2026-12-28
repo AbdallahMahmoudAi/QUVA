@@ -6,6 +6,8 @@ class ProductService {
   static async getAll(params = {}) {
     const include = [
       { model: Unit, as: "unit" },
+      { model: Unit, as: "storage_unit" },
+      { model: Unit, as: "purchase_unit" },
       { model: ProductType, as: "type" }
     ];
 
@@ -40,6 +42,8 @@ class ProductService {
     return await Product.findByPk(id, {
       include: [
         { model: Unit, as: "unit" },
+        { model: Unit, as: "storage_unit" },
+        { model: Unit, as: "purchase_unit" },
         { model: ProductType, as: "type" }
       ]
     });

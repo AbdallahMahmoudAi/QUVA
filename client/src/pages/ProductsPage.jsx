@@ -48,6 +48,8 @@ const useProductFormValidation = (initialData = {}) => {
     price: "",
     cost_price: "",
     unit_id: "",
+    storage_unit_id: "",
+    purchase_unit_id: "",
     type_id: "",
     crm_product_id: "",
     ...initialData,
@@ -80,8 +82,12 @@ const useProductFormValidation = (initialData = {}) => {
         }
         return "";
 
-      case 'unit_id':
-        if (!value || value === "") return "الوحدة مطلوبة";
+      case 'storage_unit_id':
+        if (!value || value === "") return "وحدة التخزين مطلوبة";
+        return "";
+
+      case 'purchase_unit_id':
+        if (!value || value === "") return "وحدة الشراء مطلوبة";
         return "";
 
       case 'crm_product_id':
@@ -134,6 +140,8 @@ const useProductFormValidation = (initialData = {}) => {
       price: "",
       cost_price: "",
       unit_id: "",
+      storage_unit_id: "",
+      purchase_unit_id: "",
       type_id: "",
       crm_product_id: "",
       ...newData,
@@ -305,6 +313,8 @@ export default function ProductsPage() {
         price: row.price || "",
         cost_price: row.cost_price || "",
         unit_id: row.unit_id || "",
+        storage_unit_id: row.storage_unit_id || row.unit_id || "",
+        purchase_unit_id: row.purchase_unit_id || row.unit_id || "",
         type_id: row.type_id || "",
         crm_product_id: row.crm_product_id ?? "",
       });
@@ -349,6 +359,9 @@ export default function ProductsPage() {
         name: productForm.formData.name.trim(),
         price: parseFloat(productForm.formData.price),
         cost_price: parseFloat(productForm.formData.cost_price),
+        unit_id: productForm.formData.storage_unit_id || productForm.formData.unit_id || null,
+        storage_unit_id: productForm.formData.storage_unit_id || null,
+        purchase_unit_id: productForm.formData.purchase_unit_id || null,
         crm_product_id: productForm.formData.crm_product_id ? parseInt(productForm.formData.crm_product_id, 10) : null,
       };
 
@@ -499,14 +512,34 @@ export default function ProductsPage() {
       ),
     },
     {
-      accessorKey: "unit",
-      header: "الوحدة",
+      accessorKey: "storage_unit",
+      header: "وحدة التخزين",
       Cell: ({ row }) => {
-        const unit = row.original.unit;
+        const unit = row.original.storage_unit || row.original.unit;
         return unit ? (
           <Chip
             label={unit.name}
             size="small"
+            variant="outlined"
+            icon={<CategoryIcon />}
+          />
+        ) : (
+          <Typography variant="body2" color="text.disabled">
+            غير محدد
+          </Typography>
+        );
+      },
+    },
+    {
+      accessorKey: "purchase_unit",
+      header: "وحدة الشراء",
+      Cell: ({ row }) => {
+        const unit = row.original.purchase_unit || row.original.unit;
+        return unit ? (
+          <Chip
+            label={unit.name}
+            size="small"
+            color="primary"
             variant="outlined"
             icon={<CategoryIcon />}
           />
@@ -773,16 +806,16 @@ export default function ProductsPage() {
                 inputProps={{ min: 0, step: 0.01 }}
               />
             </Grid>
-            <Grid item xs={12}>
+            <Grid item xs={12} sm={6}>
               <TextField
                 fullWidth
                 select
-                label="الوحدة"
-                value={productForm.formData.unit_id}
-                onChange={(e) => productForm.handleFieldChange('unit_id', e.target.value)}
-                onBlur={() => productForm.handleFieldBlur('unit_id')}
-                error={productForm.touched.unit_id && !!productForm.errors.unit_id}
-                helperText={productForm.touched.unit_id && productForm.errors.unit_id}
+                label="وحدة التخزين"
+                value={productForm.formData.storage_unit_id}
+                onChange={(e) => productForm.handleFieldChange('storage_unit_id', e.target.value)}
+                onBlur={() => productForm.handleFieldBlur('storage_unit_id')}
+                error={productForm.touched.storage_unit_id && !!productForm.errors.storage_unit_id}
+                helperText={productForm.touched.storage_unit_id && productForm.errors.storage_unit_id}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -791,7 +824,33 @@ export default function ProductsPage() {
                   ),
                 }}
               >
-                <MenuItem value="">اختر الوحدة</MenuItem>
+                <MenuItem value="">اختر وحدة التخزين</MenuItem>
+                {units.map(unit => (
+                  <MenuItem key={unit.id} value={unit.id}>
+                    {unit.name}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                select
+                label="وحدة الشراء"
+                value={productForm.formData.purchase_unit_id}
+                onChange={(e) => productForm.handleFieldChange('purchase_unit_id', e.target.value)}
+                onBlur={() => productForm.handleFieldBlur('purchase_unit_id')}
+                error={productForm.touched.purchase_unit_id && !!productForm.errors.purchase_unit_id}
+                helperText={productForm.touched.purchase_unit_id && productForm.errors.purchase_unit_id}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <CategoryIcon color="primary" />
+                    </InputAdornment>
+                  ),
+                }}
+              >
+                <MenuItem value="">اختر وحدة الشراء</MenuItem>
                 {units.map(unit => (
                   <MenuItem key={unit.id} value={unit.id}>
                     {unit.name}

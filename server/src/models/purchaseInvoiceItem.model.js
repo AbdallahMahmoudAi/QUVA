@@ -12,6 +12,10 @@ export default (sequelize) => {
         expiry_date: { type: DataTypes.DATE, allowNull: true },
         quantity: { type: DataTypes.DECIMAL(18, 2), allowNull: false, defaultValue: 0.0 },
         bonus_quantity: { type: DataTypes.DECIMAL(18, 2), allowNull: false, defaultValue: 0.0 },
+        purchase_unit_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'units', key: 'id' } },
+        storage_unit_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'units', key: 'id' } },
+        conversion_factor: { type: DataTypes.DECIMAL(18, 4), allowNull: false, defaultValue: 1.0 },
+        storage_quantity: { type: DataTypes.DECIMAL(18, 4), allowNull: true },
         unit_price: { type: DataTypes.DECIMAL(18, 2), allowNull: false, defaultValue: 0.0 },
         discount: { type: DataTypes.DECIMAL(18, 2), allowNull: false, defaultValue: 0.0 },
         total_price: {

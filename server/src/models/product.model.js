@@ -16,6 +16,8 @@ export default (sequelize) => {
 
         cost_price: { type: DataTypes.DECIMAL(10, 2), defaultValue: 0.0 },
         unit_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'units', key: 'id' } },
+        storage_unit_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'units', key: 'id' } },
+        purchase_unit_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'units', key: 'id' } },
         created_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
         crm_product_id: { type: DataTypes.INTEGER, allowNull: true },
     }, {

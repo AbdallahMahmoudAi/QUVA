@@ -76,22 +76,27 @@ class PurchaseInvoiceService {
         const InventoryTransactionService = (await import('./inventoryTransaction.service.js')).default;
 
         for (const item of itemsWithInvoiceId) {
-          // 1. Transaction for Main Quantity
+          const conversionFactor = Number(item.conversion_factor) > 0 ? Number(item.conversion_factor) : 1;
+          const storageQty = Number(item.quantity) * conversionFactor;
+          const storageBonusQty = Number(item.bonus_quantity || 0) * conversionFactor;
+          const storageCostPerUnit = Number(item.unit_price) / conversionFactor;
+
+          // 1. Transaction for Main Quantity (stored in storage unit with divided cost)
           if (Number(item.quantity) > 0) {
             const batches = [];
             if (item.batch_number && item.expiry_date) {
               batches.push({
                 batch_number: item.batch_number,
                 expiry_date: item.expiry_date,
-                quantity: item.quantity,
-                cost_per_unit: Number(item.unit_price)
+                quantity: storageQty,
+                cost_per_unit: storageCostPerUnit
               });
             } else {
               batches.push({
                 batch_number: null,
                 expiry_date: null,
-                quantity: item.quantity,
-                cost_per_unit: Number(item.unit_price)
+                quantity: storageQty,
+                cost_per_unit: storageCostPerUnit
               });
             }
 
@@ -107,21 +112,21 @@ class PurchaseInvoiceService {
             }, { transaction });
           }
 
-          // 2. Transaction for Bonus
+          // 2. Transaction for Bonus (stored in storage unit)
           if (Number(item.bonus_quantity) > 0) {
             const bonusBatches = [];
             if (item.batch_number && item.expiry_date) {
               bonusBatches.push({
                 batch_number: item.batch_number,
                 expiry_date: item.expiry_date,
-                quantity: item.bonus_quantity,
+                quantity: storageBonusQty,
                 cost_per_unit: 0
               });
             } else {
               bonusBatches.push({
                 batch_number: null,
                 expiry_date: null,
-                quantity: item.bonus_quantity,
+                quantity: storageBonusQty,
                 cost_per_unit: 0
               });
             }
@@ -380,12 +385,26 @@ class PurchaseInvoiceService {
       // 3. Recreate items and inventory transactions if not opening
       if (invoiceType !== 'opening' && items !== undefined && items.length > 0) {
         for (const itemData of items) {
-          const newItem = await PurchaseInvoiceItem.create({ ...itemData, purchase_invoice_id: id }, { transaction });
+          const conversionFactor = Number(itemData.conversion_factor) > 0 ? Number(itemData.conversion_factor) : 1;
+          const storageQuantity = Number(itemData.quantity || 0) * conversionFactor;
+          const newItem = await PurchaseInvoiceItem.create(
+            {
+              ...itemData,
+              conversion_factor: conversionFactor,
+              storage_quantity: storageQuantity,
+              purchase_invoice_id: id
+            },
+            { transaction }
+          );
+
+          const storageQty = Number(newItem.quantity) * conversionFactor;
+          const storageBonusQty = Number(newItem.bonus_quantity || 0) * conversionFactor;
+          const storageCostPerUnit = Number(newItem.unit_price) / conversionFactor;
 
           if (Number(newItem.quantity) > 0) {
             const batches = newItem.batch_number && newItem.expiry_date ?
-              [{ batch_number: newItem.batch_number, expiry_date: newItem.expiry_date, quantity: newItem.quantity, cost_per_unit: Number(newItem.unit_price) }] :
-              [{ batch_number: null, expiry_date: null, quantity: newItem.quantity, cost_per_unit: Number(newItem.unit_price) }];
+              [{ batch_number: newItem.batch_number, expiry_date: newItem.expiry_date, quantity: storageQty, cost_per_unit: storageCostPerUnit }] :
+              [{ batch_number: null, expiry_date: null, quantity: storageQty, cost_per_unit: storageCostPerUnit }];
 
             await InventoryTransactionService.create({
               product_id: newItem.product_id,
@@ -401,8 +420,8 @@ class PurchaseInvoiceService {
 
           if (Number(newItem.bonus_quantity) > 0) {
             const bonusBatches = newItem.batch_number && newItem.expiry_date ?
-              [{ batch_number: newItem.batch_number, expiry_date: newItem.expiry_date, quantity: newItem.bonus_quantity, cost_per_unit: 0 }] :
-              [{ batch_number: null, expiry_date: null, quantity: newItem.bonus_quantity, cost_per_unit: 0 }];
+              [{ batch_number: newItem.batch_number, expiry_date: newItem.expiry_date, quantity: storageBonusQty, cost_per_unit: 0 }] :
+              [{ batch_number: null, expiry_date: null, quantity: storageBonusQty, cost_per_unit: 0 }];
 
             await InventoryTransactionService.create({
               product_id: newItem.product_id,
