@@ -29,6 +29,7 @@ const navItems = [
   { label: "الوحدات", path: "/units" },
   { label: "الدول", path: "/countries" },
   { label: "المصروفات", path: "/expenses" },
+  { label: "المقبوضات العامة", path: "/receipts" },
   { label: "الحسابات", path: "/accounts" },
   { label: "فئات العملاء/الموردين", path: "/party-categories" },
   { label: "العملاء الموردين", path: "/parties" },

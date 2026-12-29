@@ -34,6 +34,7 @@ import IssueVouchersPage from "./pages/issueVouchersPage";
 import IssueVoucherReturnsPage from "./pages/IssueVoucherReturnsPage";
 import PurchaseReturnsPage from "./pages/purchaseReturnsPage";
 import ExpensesPage from "./pages/ExpensesPage";
+import ReceiptsPage from "./pages/ReceiptsPage";
 import SalesOrdersPage from "./pages/salesOrdersPage";
 import SalesInvoicesPage from "./pages/salesInvoicesPage";
 import CashierPosPage from "./pages/CashierPosPage";
@@ -183,6 +184,7 @@ export default function App() {
           <Route path="/issue-voucher-returns" element={<IssueVoucherReturnsPage />} />
           <Route path="/purchase-returns" element={<PurchaseReturnsPage />} />
           <Route path="/expenses" element={<ExpensesPage />} />
+          <Route path="/receipts" element={<ReceiptsPage />} />
           <Route path="/sales-orders" element={<SalesOrdersPage />} />
           <Route path="/pos" element={<CashierPosPage />} />
           <Route path="/sales-invoices" element={<SalesInvoicesPage />} />

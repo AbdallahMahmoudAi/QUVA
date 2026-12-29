@@ -50,6 +50,7 @@ import AccountingSettingModel from "./accountingSetting.model.js";
 import PurchaseInvoicePaymentModel from "./purchaseInvoicePayment.model.js";
 import SupplierChequeModel from "./supplierCheque.model.js";
 import ExpenseModel from "./expenses.model.js";
+import ReceiptModel from "./receipts.model.js";
 import BillOfMaterialModel from './billOfMaterial.model.js';
 import purchaseOrderHooks from '../hooks/purchaseOrderHooks.js';
 import purchaseInvoiceHooks from "../hooks/purchaseInvoiceHooks.js";
@@ -207,6 +208,7 @@ const AccountingSetting = AccountingSettingModel(sequelize);
 const PurchaseInvoicePayment = PurchaseInvoicePaymentModel(sequelize);
 const SupplierCheque = SupplierChequeModel(sequelize);
 const Expense = ExpenseModel(sequelize);
+const Receipt = ReceiptModel(sequelize);
 const BillOfMaterial = BillOfMaterialModel(sequelize);
 const WarehouseTransfer = WarehouseTransferModel(sequelize);
 const WarehouseTransferItem = WarehouseTransferItemModel(sequelize);
@@ -923,6 +925,19 @@ Employee.hasMany(Expense, { foreignKey: 'employee_id', as: 'expenses' });
 Party.hasMany(Expense, { foreignKey: 'party_id', as: 'partyExpenses' });
 Doctor.hasMany(Expense, { foreignKey: 'doctor_id', as: 'expenses' });
 
+// Receipt Associations
+Receipt.belongsTo(Account, { as: 'debitAccount', foreignKey: 'debit_account_id' });
+Receipt.belongsTo(Account, { as: 'creditAccount', foreignKey: 'credit_account_id' });
+Receipt.belongsTo(City, { foreignKey: 'city_id', as: 'city' });
+Receipt.belongsTo(Employee, { foreignKey: 'employee_id', as: 'employee' });
+Receipt.belongsTo(Party, { foreignKey: 'party_id', as: 'party' });
+
+Account.hasMany(Receipt, { foreignKey: 'debit_account_id', as: 'debitReceipts' });
+Account.hasMany(Receipt, { foreignKey: 'credit_account_id', as: 'creditReceipts' });
+City.hasMany(Receipt, { foreignKey: 'city_id', as: 'receipts' });
+Employee.hasMany(Receipt, { foreignKey: 'employee_id', as: 'receipts' });
+Party.hasMany(Receipt, { foreignKey: 'party_id', as: 'partyReceipts' });
+
 // Company Associations
 City.hasMany(Company, { foreignKey: "city_id", as: "companies" });
 Company.belongsTo(City, { foreignKey: "city_id", as: "city" });
@@ -1077,6 +1092,7 @@ export {
   PurchaseInvoicePayment,
   SupplierCheque,
   Expense,
+  Receipt,
   BillOfMaterial,
   WarehouseTransfer,
   WarehouseTransferItem,
